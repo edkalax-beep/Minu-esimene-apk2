@@ -1,0 +1,128 @@
+
+package com.example.minuapp;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.Bundle;
+import android.os.Handler;
+import android.view.MotionEvent;
+import android.view.View;
+import java.util.Random;
+
+public class MainActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(new GameView(this));
+    }
+
+    static class GameView extends View {
+        private Paint boxPaint = new Paint();
+        private Paint textPaint = new Paint();
+        private Random random = new Random();
+        private Handler handler = new Handler();
+
+        private float boxX = 200, boxY = 300;
+        private float boxSize = 160;
+        private float speedX = 8, speedY = 8;
+
+        private int score = 0;
+        private long endTime;
+        private boolean gameOver = false;
+
+        public GameView(Context context) {
+            super(context);
+            boxPaint.setColor(Color.parseColor("#E53935"));
+            textPaint.setColor(Color.BLACK);
+            textPaint.setTextSize(64);
+            textPaint.setAntiAlias(true);
+            startNewGame();
+            gameLoop.run();
+        }
+
+        private void startNewGame() {
+            score = 0;
+            speedX = 8;
+            speedY = 8;
+            gameOver = false;
+            endTime = System.currentTimeMillis() + 30000; // 30 sekundit
+        }
+
+        private Runnable gameLoop = new Runnable() {
+            @Override
+            public void run() {
+                if (!gameOver) {
+                    if (System.currentTimeMillis() >= endTime) {
+                        gameOver = true;
+                    } else if (getWidth() > 0 && getHeight() > 0) {
+                        boxX += speedX;
+                        boxY += speedY;
+
+                        if (boxX < 0 || boxX + boxSize > getWidth()) {
+                            speedX = -speedX;
+                            boxX = Math.max(0, Math.min(boxX, getWidth() - boxSize));
+                        }
+                        if (boxY < 140 || boxY + boxSize > getHeight()) {
+                            speedY = -speedY;
+                            boxY = Math.max(140, Math.min(boxY, getHeight() - boxSize));
+                        }
+                    }
+                }
+                invalidate();
+                handler.postDelayed(this, 16); // ~60 kaadrit sekundis
+            }
+        };
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(Color.parseColor("#F5F5F5"));
+
+            if (gameOver) {
+                textPaint.setTextSize(80);
+                canvas.drawText("AEG LÄBI!", 100, getHeight() / 2f - 80, textPaint);
+                canvas.drawText("Skoor: " + score, 100, getHeight() / 2f + 20, textPaint);
+                textPaint.setTextSize(50);
+                canvas.drawText("Puuduta ekraani, et uuesti alustada", 100, getHeight() / 2f + 120, textPaint);
+            } else {
+                long timeLeft = Math.max(0, (endTime - System.currentTimeMillis()) / 1000);
+                textPaint.setTextSize(60);
+                canvas.drawText("Punktid: " + score + "   Aeg: " + timeLeft + "s", 50, 90, textPaint);
+                canvas.drawRect(boxX, boxY, boxX + boxSize, boxY + boxSize, boxPaint);
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                float touchX = event.getX();
+                float touchY = event.getY();
+
+                if (gameOver) {
+                    startNewGame();
+                    return true;
+                }
+
+                // Kontrolli, kas puudutus tabas ruutu (väikese varuga)
+                if (touchX >= boxX - 25 && touchX <= boxX + boxSize + 25 &&
+                    touchY >= boxY - 25 && touchY <= boxY + boxSize + 25) {
+                    score++;
+                    boxPaint.setColor(Color.rgb(random.nextInt(220), random.nextInt(220), random.nextInt(220)));
+
+                    if (getWidth() > boxSize && getHeight() > boxSize + 150) {
+                        boxX = random.nextInt((int) (getWidth() - boxSize));
+                        boxY = 150 + random.nextInt((int) (getHeight() - boxSize - 150));
+                    }
+
+                    // Suurenda kiirust iga tabamusega
+                    speedX = (speedX > 0 ? 1 : -1) * (Math.abs(speedX) + 1.5f);
+                    speedY = (speedY > 0 ? 1 : -1) * (Math.abs(speedY) + 1.5f);
+                }
+            }
+            return true;
+        }
+    }
+}
